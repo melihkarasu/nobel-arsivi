@@ -1,58 +1,25 @@
-let allPrizes = [];
+/* Standalone Runtime Shim (nobel-arsivi) — zero-backend, zero-login, localStorage-only via VibeRuntime */
+window.__VIBE_STANDALONE__ = true;
+window.__VIBE_APP_ID__ = "nobel-arsivi";
+if (typeof window.isLoggedIn !== 'function') window.isLoggedIn = function () { return false; };
+if (typeof window.getCurrentUser !== 'function') window.getCurrentUser = function () { return null; };
+if (typeof window.syncAppUserData !== 'function') window.syncAppUserData = async function () { return null; };
+if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async function (aid, k, v) {
+  return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
+};
 
-        // Batch render durumu (682 kaydı tek seferde basmamak için)
+let allPrizes = [];
         const RENDER_BATCH = 60;
         let filteredPrizes = [];
         let renderBatch = RENDER_BATCH;
 
         async function loadNobelPrizes() {
           try {
-            // NA1: tüm arşivi sayfalarla çek — API meta.count ≈ 682, limit maks 100, offset sayfalama
-            const firstRes = await fetch('https://api.nobelprize.org/2.1/nobelPrizes?limit=100&offset=0');
-            if (!firstRes.ok) throw new Error('Nobel Vakfı API yanıt vermedi');
-            const first = await firstRes.json();
-            const total = (first.meta && Number(first.meta.count)) || 0;
+            const res = await fetch('/api/nobel/prizes');
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
 
-            const offsets = [];
-            for (let off = 100; off < total; off += 100) offsets.push(off);
-            const rest = await Promise.allSettled(
-              offsets.map(off =>
-                fetch(`https://api.nobelprize.org/2.1/nobelPrizes?limit=100&offset=${off}`).then(r => r.json())
-              )
-            );
-
-            const rawList = [...(first.nobelPrizes || [])];
-            for (const r of rest) {
-              if (r.status === 'fulfilled' && r.value && r.value.nobelPrizes) {
-                rawList.push(...r.value.nobelPrizes);
-              }
-            }
-
-            // yıl+kategoriye göre tekilleştir, en yeniden eskiye sırala
-            const seen = new Set();
-            allPrizes = rawList
-              .filter(p => {
-                const key = p.awardYear + '|' + (p.category && p.category.en);
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-              })
-              .map(p => ({
-                year: p.awardYear,
-                category: (p.category && p.category.en) || '',
-                categoryFullName: (p.categoryFullName && p.categoryFullName.en) || '',
-                prizeAmount: p.prizeAmount || 0,
-                laureates: (p.laureates || []).map(l => ({
-                  id: l.id,
-                  name: (l.knownName && l.knownName.en) || (l.orgName && l.orgName.en) || 'İsimsiz',
-                  motivation: (l.motivation && l.motivation.en) || (p.topMotivation && p.topMotivation.en) || 'İnsanlığa üstün katkı.'
-                }))
-              }))
-              .sort((a, b) => Number(b.year) - Number(a.year) || String(a.category).localeCompare(String(b.category)));
-
-            // Not: Sabit Türk kayıtları kaldırıldı — tam veri setinde gerçek kayıtlar mevcut
-            // (Orhan Pamuk 2006 Literature id 808, Aziz Sancar 2015 Chemistry id 923).
-
+            allPrizes = data.prizes || [];
             document.getElementById('nobel-count-badge').innerText = allPrizes.length;
 
             document.getElementById('nobel-loading').classList.add('hidden');
@@ -103,7 +70,7 @@ let allPrizes = [];
             const laureatesHtml = (p.laureates || []).map(l => `
               <div class="p-3 rounded-lg bg-mistral-cream/50 border border-mistral-beige-deep/80 space-y-1">
                 <h4 class="font-bold text-sm font-editorial text-mistral-ink flex items-center gap-1.5">
-                  <span>🎖️</span> ${l.name}
+                  <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></span> ${l.name}
                 </h4>
                 <p class="text-xs text-mistral-slate leading-relaxed italic">
                   "${l.motivation}"
@@ -131,7 +98,7 @@ let allPrizes = [];
                 </div>
 
                 <div class="pt-3 border-t border-mistral-hairline flex items-center justify-between text-[11px] text-mistral-stone font-mono">
-                  <span>💰 Ödül: ${Number(p.prizeAmount || 0).toLocaleString('en-US')} SEK</span>
+                  <span>Ödül: ${Number(p.prizeAmount || 0).toLocaleString('en-US')} SEK</span>
                   <span class="text-mistral-orange font-bold font-sans">Nobel Vakfı Resmi</span>
                 </div>
               </div>
