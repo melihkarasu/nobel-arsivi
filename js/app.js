@@ -9,6 +9,16 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
 };
 
 let allPrizes = [];
+// XSS Prevention: HTML escape utility
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
         const RENDER_BATCH = 60;
         let filteredPrizes = [];
         let renderBatch = RENDER_BATCH;
@@ -107,7 +117,7 @@ let allPrizes = [];
 
           if (list.length > renderBatch) {
             grid.innerHTML += `
-              <button onclick="showMoreNobel()" class="col-span-full mx-auto px-6 py-3 rounded-xl bg-white border border-mistral-hairline hover:border-mistral-orange/40 text-sm font-bold text-mistral-ink transition">
+              <button data-vibe-onclick="showMoreNobel" class="col-span-full mx-auto px-6 py-3 rounded-xl bg-white border border-mistral-hairline hover:border-mistral-orange/40 text-sm font-bold text-mistral-ink transition">
                 ${list.length - renderBatch} kaydı daha göster ▾
               </button>
             `;
@@ -115,3 +125,4 @@ let allPrizes = [];
         }
 
         document.addEventListener('DOMContentLoaded', loadNobelPrizes);
+window.showMoreNobel = showMoreNobel;
